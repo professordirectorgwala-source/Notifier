@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {openDatabase,createPilotServer,moderate} from '../server/pilot.mjs';
+
+test('pilot API: auth, ownership, approval, persistent favourites, logout',async t=>{
+  const temp=mkdtempSync(join(tmpdir(),'notifier-')),file=join(temp,'pilot.sqlite');
+  const db=openDatabase(file),server=createPilotServer({db,origins:['http://localhost:8081']});
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(async()=>{await new Promise(resolve=>server.close(resolve));db.close();rmSync(temp,{recursive:true,force:true});});
+  const api=async(method,path,body,token,origin)=>{
+    const response=await fetch('http://127.0.0.1:'+server.address().port+path,{method,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...(origin?{Origin:origin}:{})},...(body?{body:JSON.stringify(body)}:{})});
+    return {status:response.status,data:await response.json()};
+  };
+  assert.equal((await api('GET','/api/businesses',null,null,'https://untrusted.example')).status,403);
+  assert.equal((await api('GET','/api/my/favourites')).status,401);
+  const a=await api('POST','/api/signup',{email:'owner@example.test',password:'long-password-123'}), b=await api('POST','/api/signup',{email:'customer@example.test',password:'long-password-456'});
+  assert.equal(a.status,201);assert.equal(b.status,201);
+  const owner=a.data.token,customer=b.data.token;
+  assert.equal((await api('POST','/api/login',{email:'owner@example.test',password:'incorrect-password'})).status,401);
+  const input={name:'Test Cafe',address:'PMB Test Road',cuisines:['Coffee'],menu:['Flat white'],price:'R',lat:-29.6,lng:30.38,hours:'Mon–Fri 08:00–17:00',confirmed:true};
+  assert.equal((await api('POST','/api/my/businesses',{...input,confirmed:false},owner)).status,400);
+  const application=await api('POST','/api/my/businesses',input,owner);
+  assert.equal(application.status,201); const id=application.data.id;
+  assert.equal(application.data.status,'pending');assert.deepEqual((await api('GET','/api/businesses')).data,[]);
+  assert.equal((await api('PUT','/api/my/businesses/'+id,input,customer)).status,404);
+  assert.deepEqual((await api('GET','/api/my/businesses',null,customer)).data,[]);
+  assert.equal((await api('PUT','/api/my/favourites/'+id,null,customer)).status,404);
+  moderate(db,id,'approved'); const pub=(await api('GET','/api/businesses')).data;
+  assert.equal(pub[0].id,id);assert.equal(pub[0].owner_id,undefined);assert.equal(pub[0].rating,null);
+  assert.equal((await api('PUT','/api/my/favourites/'+id,null,customer)).status,200);
+  assert.equal((await api('PUT','/api/my/favourites/'+id,null,customer)).status,200);
+  assert.deepEqual((await api('GET','/api/my/favourites',null,customer)).data,[id]);
+  assert.deepEqual((await api('GET','/api/my/favourites',null,owner)).data,[]);
+  const reopened=openDatabase(file);assert.equal(reopened.prepare('SELECT count(*) AS n FROM favourites').get().n,1);reopened.close();
+  assert.equal((await api('PUT','/api/my/businesses/'+id,{...input,name:'Updated Cafe'},owner)).data.status,'pending');
+  assert.deepEqual((await api('GET','/api/businesses')).data,[]);
+  moderate(db,id,'approved');
+  assert.equal((await api('DELETE','/api/my/favourites/'+id,null,customer)).status,200);
+  assert.deepEqual((await api('GET','/api/my/favourites',null,customer)).data,[]);
+  assert.equal((await api('POST','/api/logout',{},customer)).status,200);
+  assert.equal((await api('GET','/api/my/favourites',null,customer)).status,401);
+  assert.equal(db.prepare('SELECT password_hash FROM users').get().password_hash.length,128);
+});
