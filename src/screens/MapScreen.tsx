@@ -6,6 +6,7 @@ import { MapPreview } from '../components/MapPreview';
 import { Screen } from '../components/Screen';
 import { PMB_COORDS } from '../lib/location';
 import { useQuery } from '../lib/query';
+import { pilotEnabled } from '../services/pilot';
 import { apiGet } from '../services/api';
 import { colors, radius, spacing, typography } from '../theme/tokens';
 import type { EventItem, MapMarkerItem, Restaurant } from '../types';
@@ -43,7 +44,7 @@ export function MapScreen() {
   const zoomOut = () => setRegionDelta((value) => Math.min(0.18, value * 1.4));
 
   return (
-    <Screen title="Map" subtitle="Sample places and events in Pietermaritzburg.">
+    <Screen title="Map" subtitle={pilotEnabled?"Approved places and sample events in Pietermaritzburg.":"Sample places and events in Pietermaritzburg."}>
       <View style={styles.mapWrap}>
         <MapPreview
           markers={markers}
