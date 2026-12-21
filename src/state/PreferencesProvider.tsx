@@ -14,9 +14,9 @@ function useLocalPreferences() {
   const [accountError,setAccountError]=useState('');
   const [busy,setBusy]=useState(false);
   const lock=useRef(false);
-  async function authenticate(email:string,password:string,register:boolean) {
+  async function authenticate(email:string,password:string,register:boolean,code:string) {
     if(lock.current)return; lock.current=true;setBusy(true);setAccountError('');
-    try {const session=await signIn(email,password,register);const favourites=await fetchFavourites(session.token);setBusinesses(favourites);setAccount(session);}
+    try {const session=await signIn(email,password,register,code);const favourites=await fetchFavourites(session.token);setBusinesses(favourites);setAccount(session);}
     catch(e){setAccountError(e instanceof Error?e.message:'Could not sign in.');}
     finally{lock.current=false;setBusy(false);}
   }
