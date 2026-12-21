@@ -1,5 +1,6 @@
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, useState, useRef, type ReactNode } from 'react';
 import { toggleId } from './preferences';
+import { pilotEnabled, signIn, fetchFavourites, setFavourite, pilotRequest, type Account } from '../services/pilot';
 
 function useLocalPreferences() {
   const [savedBusinesses, setBusinesses] = useState<string[]>([]);
@@ -9,14 +10,40 @@ function useLocalPreferences() {
   const [quietHours, setQuietHours] = useState(true);
   const [quietStart, setQuietStart] = useState('22:00');
   const [quietEnd, setQuietEnd] = useState('06:30');
+  const [account,setAccount]=useState<Account|null>(null);
+  const [accountError,setAccountError]=useState('');
+  const [busy,setBusy]=useState(false);
+  const lock=useRef(false);
+  async function authenticate(email:string,password:string,register:boolean) {
+    if(lock.current)return; lock.current=true;setBusy(true);setAccountError('');
+    try {const session=await signIn(email,password,register);const favourites=await fetchFavourites(session.token);setBusinesses(favourites);setAccount(session);}
+    catch(e){setAccountError(e instanceof Error?e.message:'Could not sign in.');}
+    finally{lock.current=false;setBusy(false);}
+  }
+  async function logout() {
+    if(lock.current)return;lock.current=true;setBusy(true);setAccountError('');
+    try{if(account)await pilotRequest('/api/logout','POST',{},account.token);}
+    catch(e){setAccountError('Could not revoke remote session. Local session cleared.');}
+    finally {setAccount(null);setBusinesses([]);lock.current=false;setBusy(false);}
+  }
+  async function toggleBusiness(id:string) {
+    if(!pilotEnabled){setBusinesses(old=>toggleId(old,id));return;}
+    if(lock.current)return;
+    if(!account){setAccountError('Sign in from Profile to save a place.');return;}
+    lock.current=true;setBusy(true);setAccountError('');
+    try{await setFavourite(account.token,id,!savedBusinesses.includes(id));setBusinesses(await fetchFavourites(account.token));}
+    catch(e){setAccountError(e instanceof Error?e.message:'Could not save place.');}
+    finally{lock.current=false;setBusy(false);}
+  }
   return {
+    account,accountError,busy,authenticate,logout,
     savedBusinesses, savedEvents, categories, approxDefault, setApproxDefault,
     quietHours, setQuietHours, quietStart, setQuietStart, quietEnd, setQuietEnd,
-    toggleBusiness: (id:string) => setBusinesses(old => toggleId(old,id)),
+    toggleBusiness,
     toggleEvent: (id:string) => setEvents(old => toggleId(old,id)),
     toggleCategory: (id:string) => setCategories(old => toggleId(old,id)),
     reset: () => {
-      setBusinesses([]); setEvents([]); setCategories([]);
+      if(!pilotEnabled) setBusinesses([]); setEvents([]); setCategories([]);
       setApproxDefault(true); setQuietHours(true); setQuietStart('22:00'); setQuietEnd('06:30');
     },
   };
