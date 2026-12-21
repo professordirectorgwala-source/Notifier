@@ -4,6 +4,7 @@ import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Screen } from '../components/Screen';
 import { Card } from '../components/Card';
+import { pilotEnabled } from '../services/pilot';
 import { usePreferences } from '../state/PreferencesProvider';
 import { colors, typography } from '../theme/tokens';
 import type { RootTabParamList } from '../App';
@@ -36,7 +37,7 @@ export function HomeScreen() {
       <Pressable accessibilityRole="button" onPress={()=>nav.navigate('Events')} style={styles.stat}><Text style={styles.number}>{savedEvents.length}</Text><Text style={typography.small}>Saved events</Text></Pressable>
       <Pressable accessibilityRole="button" onPress={()=>nav.navigate('Events')} style={styles.stat}><Text style={styles.number}>{categories.length}</Text><Text style={typography.small}>Interests</Text></Pressable>
     </View></Card>
-    <Text style={typography.small}>Sample listings and circles only. No location is transmitted and no live alerts are sent. Preferences last for this app session.</Text>
+    <Text style={typography.small}>{pilotEnabled?"Restaurant listings are approved by a pilot reviewer. Events and circles are simulated.":"Sample listings and circles only. No live location or alerts."}</Text>
   </Screen>;
 }
 const styles=StyleSheet.create({
