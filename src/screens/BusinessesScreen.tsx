@@ -6,7 +6,8 @@ import { Card } from '../components/Card';
 import { Chip } from '../components/Chip';
 import { MapPreview } from '../components/MapPreview';
 import { Screen } from '../components/Screen';
-import { showToast } from '../components/Toast';
+import { usePreferences } from '../state/PreferencesProvider';
+import { distanceKm } from '../state/preferences';
 import { PMB_COORDS } from '../lib/location';
 import { useQuery } from '../lib/query';
 import { apiGet } from '../services/api';
@@ -18,6 +19,8 @@ const radiusOptions = [2, 5, 10];
 export function BusinessesScreen() {
   const fetchBusinesses = useCallback(() => apiGet('/api/businesses'), []);
   const { data: restaurants = [], isLoading, error } = useQuery<Restaurant[]>('businesses', fetchBusinesses);
+  const {savedBusinesses} = usePreferences();
+  const [savedOnly, setSavedOnly] = useState(false);
   const [search, setSearch] = useState('');
   const [radiusKm, setRadiusKm] = useState(5);
   const [openOnly, setOpenOnly] = useState(false);
@@ -31,7 +34,7 @@ export function BusinessesScreen() {
   const filteredRestaurants = useMemo(() => {
     const query = search.trim().toLowerCase();
 
-    return restaurants.filter((restaurant) => {
+    return restaurants.map(restaurant => ({...restaurant, distance: distanceKm(PMB_COORDS,restaurant)})).filter((restaurant) => {
       const matchesSearch =
         query.length === 0 ||
         restaurant.name.toLowerCase().includes(query) ||
@@ -41,9 +44,9 @@ export function BusinessesScreen() {
       const matchesOpen = !openOnly || restaurant.open;
       const matchesCuisine = activeCuisine === 'All' || restaurant.cuisines.includes(activeCuisine);
 
-      return matchesSearch && matchesRadius && matchesOpen && matchesCuisine;
-    });
-  }, [activeCuisine, openOnly, radiusKm, restaurants, search]);
+      return matchesSearch && matchesRadius && matchesOpen && matchesCuisine && (!savedOnly || savedBusinesses.includes(restaurant.id));
+    }).sort((a,b)=>a.distance-b.distance);
+  }, [activeCuisine, openOnly, radiusKm, restaurants, search, savedOnly, savedBusinesses]);
 
   const markers = useMemo<MapMarkerItem[]>(() => {
     return filteredRestaurants.map((restaurant) => ({
@@ -67,16 +70,18 @@ export function BusinessesScreen() {
   }
 
   return (
-    <Screen title="Businesses" subtitle="Find food, coffee, and services around Pietermaritzburg.">
+    <Screen title="Businesses" subtitle="Sample restaurants near the PMB city centre. Details are not verified.">
       <TextInput
         value={search}
         onChangeText={setSearch}
-        placeholder="Search restaurants, cuisine, or address"
+        accessibilityLabel="Search restaurants"
+        placeholder="Search restaurants or cuisine"
         placeholderTextColor={colors.subtext}
         style={styles.search}
       />
 
       <View style={styles.filterBlock}>
+        <Chip label="Saved places" active={savedOnly} onPress={()=>setSavedOnly(!savedOnly)} />
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
           {radiusOptions.map((option) => (
             <Chip key={option} active={radiusKm === option} onPress={() => setRadiusKm(option)}>
@@ -85,7 +90,7 @@ export function BusinessesScreen() {
           ))}
         </ScrollView>
         <View style={styles.toggleRow}>
-          <Text style={styles.toggleLabel}>Open now</Text>
+          <Text style={styles.toggleLabel}>Sample open status</Text>
           <Switch
             value={openOnly}
             onValueChange={setOpenOnly}
@@ -106,7 +111,7 @@ export function BusinessesScreen() {
 
       <View style={styles.summaryRow}>
         <Text style={typography.section}>{isLoading ? 'Loading places' : `${filteredRestaurants.length} places`}</Text>
-        <Text style={styles.summaryText}>Filters update map and list</Text>
+        <Text style={styles.summaryText}>Distance from PMB centre</Text>
       </View>
 
       {filteredRestaurants.map((restaurant) => (
@@ -124,6 +129,8 @@ export function BusinessesScreen() {
 }
 
 function RestaurantCard({ restaurant }: { restaurant: Restaurant }) {
+  const {savedBusinesses,toggleBusiness} = usePreferences();
+  const saved = savedBusinesses.includes(restaurant.id);
   return (
     <Card style={styles.restaurantCard}>
       <View style={styles.heroStrip}>
@@ -134,7 +141,7 @@ function RestaurantCard({ restaurant }: { restaurant: Restaurant }) {
         <View style={styles.cardTitleBlock}>
           <Text style={styles.name}>{restaurant.name}</Text>
           <Text style={styles.meta}>
-            {restaurant.distance.toFixed(1)} km - {restaurant.rating.toFixed(1)} rating - {restaurant.price}
+            {restaurant.distance.toFixed(1)} km - {restaurant.rating.toFixed(1)} rating - {restaurant.price.replace(/\$/g,'R')}
           </Text>
         </View>
         <View style={[styles.statusPill, restaurant.open ? styles.openPill : styles.closedPill]}>
@@ -148,19 +155,13 @@ function RestaurantCard({ restaurant }: { restaurant: Restaurant }) {
       <Text style={styles.address}>{restaurant.address}</Text>
 
       <View style={styles.menuBox}>
-        <Text style={styles.menuTitle}>Today's menu</Text>
+        <Text style={styles.menuTitle}>Sample menu</Text>
         <Text style={styles.menuItems}>{restaurant.menu.join(' - ')}</Text>
       </View>
 
       <View style={styles.buttonRow}>
-        <Button style={styles.smallButton} onPress={() => showToast(`Opening navigation to ${restaurant.name}.`)}>
-          Navigate
-        </Button>
-        <Button style={styles.smallButton} variant="secondary" onPress={() => showToast(`Calling ${restaurant.name}.`)}>
-          Call
-        </Button>
-        <Button style={styles.smallButton} variant="subtle" onPress={() => showToast(`${restaurant.name} saved.`)}>
-          Save
+        <Button style={styles.smallButton} variant={saved ? "secondary" : "primary"} onPress={() => toggleBusiness(restaurant.id)}>
+          {saved ? "Remove from saved" : "Save place"}
         </Button>
       </View>
     </Card>
@@ -215,7 +216,7 @@ const styles = StyleSheet.create({
   heroStrip: {
     minHeight: 74,
     borderRadius: radius.md,
-    backgroundColor: '#111827',
+    backgroundColor: '#174C3C',
     padding: spacing(4),
     justifyContent: 'flex-end',
   },
