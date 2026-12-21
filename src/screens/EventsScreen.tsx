@@ -6,7 +6,8 @@ import { Card } from '../components/Card';
 import { Chip } from '../components/Chip';
 import { MapPreview } from '../components/MapPreview';
 import { Screen } from '../components/Screen';
-import { showToast } from '../components/Toast';
+import { usePreferences } from '../state/PreferencesProvider';
+import { distanceKm } from '../state/preferences';
 import { PMB_COORDS } from '../lib/location';
 import { useQuery } from '../lib/query';
 import { apiGet } from '../services/api';
@@ -20,17 +21,19 @@ const categoryPasses = ['Comedy', 'Nightlife', 'Arts'];
 export function EventsScreen() {
   const fetchEvents = useCallback(() => apiGet('/api/events'), []);
   const { data: events = [], isLoading, error } = useQuery<EventItem[]>('events', fetchEvents);
+  const {savedEvents,categories: interests,toggleCategory} = usePreferences();
+  const [savedOnly,setSavedOnly] = useState(false);
   const [radiusKm, setRadiusKm] = useState(5);
   const [activeCategory, setActiveCategory] = useState('All');
 
   const filteredEvents = useMemo(() => {
-    return events.filter((event) => {
+    return events.map(event=>({...event,distance:distanceKm(PMB_COORDS,event)})).filter((event) => {
       const matchesRadius = event.distance <= radiusKm;
       const matchesCategory = activeCategory === 'All' || event.category === activeCategory;
 
-      return matchesRadius && matchesCategory;
-    });
-  }, [activeCategory, events, radiusKm]);
+      return matchesRadius && matchesCategory && (!savedOnly || savedEvents.includes(event.id));
+    }).sort((a,b)=>a.distance-b.distance);
+  }, [activeCategory, events, radiusKm, savedOnly, savedEvents]);
 
   const markers = useMemo<MapMarkerItem[]>(() => {
     return filteredEvents.map((event) => ({
@@ -54,8 +57,9 @@ export function EventsScreen() {
   }
 
   return (
-    <Screen title="Events" subtitle="Comedy, music, arts, and local moments around you.">
+    <Screen title="Events" subtitle="Sample event listings — dates and venues are for demonstration only.">
       <View style={styles.filterBlock}>
+        <Chip label="Saved events" active={savedOnly} onPress={()=>setSavedOnly(!savedOnly)} />
         <Text style={styles.filterTitle}>Radius</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
           {radiusOptions.map((option) => (
@@ -78,15 +82,15 @@ export function EventsScreen() {
       <MapPreview markers={markers} userLocation={PMB_COORDS} showRadius radiusMeters={radiusKm * 1000} />
 
       <Card style={styles.passCard}>
-        <Text style={typography.section}>Category pass</Text>
-        <Text style={styles.passCopy}>Enable alerts for event categories you care about.</Text>
+        <Text style={typography.section}>Event interests</Text>
+        <Text style={styles.passCopy}>Choose categories you like. Live alerts are not enabled in this preview.</Text>
         <View style={styles.passRow}>
           {categoryPasses.map((category) => (
             <Chip
               key={category}
               label={category}
-              liveDot
-              onPress={() => showToast(`${category} alerts enabled.`)}
+              active={interests.includes(category)}
+              onPress={() => toggleCategory(category)}
             />
           ))}
         </View>
@@ -94,7 +98,7 @@ export function EventsScreen() {
 
       <View style={styles.summaryRow}>
         <Text style={typography.section}>{isLoading ? 'Loading events' : `${filteredEvents.length} events`}</Text>
-        <Text style={styles.summaryText}>Filters update map and list</Text>
+        <Text style={styles.summaryText}>Distance from PMB centre</Text>
       </View>
 
       {filteredEvents.map((event) => (
@@ -112,6 +116,8 @@ export function EventsScreen() {
 }
 
 function EventCard({ event }: { event: EventItem }) {
+  const {savedEvents,toggleEvent} = usePreferences();
+  const saved = savedEvents.includes(event.id);
   return (
     <Card style={styles.eventCard}>
       <View style={styles.heroStrip}>
@@ -132,14 +138,8 @@ function EventCard({ event }: { event: EventItem }) {
       <Text style={styles.meta}>{event.distance.toFixed(1)} km away</Text>
 
       <View style={styles.buttonRow}>
-        <Button style={styles.smallButton} onPress={() => showToast(`Reminder set for ${event.title}.`)}>
-          Remind me
-        </Button>
-        <Button style={styles.smallButton} variant="secondary" onPress={() => showToast(`Opening route to ${event.venue}.`)}>
-          Navigate
-        </Button>
-        <Button style={styles.smallButton} variant="subtle" onPress={() => showToast(`${event.title} saved.`)}>
-          Save
+        <Button style={styles.smallButton} variant={saved ? "secondary" : "primary"} onPress={() => toggleEvent(event.id)}>
+          {saved ? "Remove from saved" : "Save event"}
         </Button>
       </View>
     </Card>
@@ -186,7 +186,7 @@ const styles = StyleSheet.create({
   heroStrip: {
     minHeight: 74,
     borderRadius: radius.md,
-    backgroundColor: '#0B0B0C',
+    backgroundColor: '#92613F',
     padding: spacing(4),
     justifyContent: 'flex-end',
   },
