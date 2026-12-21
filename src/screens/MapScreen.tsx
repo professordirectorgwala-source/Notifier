@@ -43,7 +43,7 @@ export function MapScreen() {
   const zoomOut = () => setRegionDelta((value) => Math.min(0.18, value * 1.4));
 
   return (
-    <Screen title="Map" subtitle="Nearby places and events in one view.">
+    <Screen title="Map" subtitle="Sample places and events in Pietermaritzburg.">
       <View style={styles.mapWrap}>
         <MapPreview
           markers={markers}
@@ -61,10 +61,10 @@ export function MapScreen() {
       </View>
 
       <Card style={styles.infoCard}>
-        <Text style={typography.section}>Discover nearby</Text>
-        <Text style={styles.infoCopy}>Use the map to discover nearby restaurants, events, and places around you.</Text>
+        <Text style={typography.section}>Map legend</Text>
+        <Text style={styles.infoCopy}>The blue pin is the PMB reference point, not your current location.</Text>
         <View style={styles.legendRow}>
-          <LegendDot color={colors.blue} label="you" />
+          <LegendDot color={colors.blue} label="PMB centre" />
           <LegendDot color={colors.primary} label="nearby items" />
           <LegendDot color={colors.primary} label="places" />
           <LegendDot color={colors.warning} label="events" />
