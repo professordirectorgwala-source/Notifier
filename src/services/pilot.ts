@@ -15,7 +15,7 @@ export async function pilotRequest<T>(path:string, method='GET', body?:unknown, 
   if(!response.ok) throw new Error(typeof data.error==='string'?data.error:'Request failed.');
   return data as T;
 }
-export const signIn = (email:string,password:string,register:boolean) => pilotRequest<Account>(register?'/api/signup':'/api/login','POST',{email,password});
+export const signIn = (email:string,password:string,register:boolean,code:string) => pilotRequest<Account>(register?'/api/signup':'/api/login','POST',{email,password,code});
 export const fetchFavourites = (token:string) => pilotRequest<string[]>('/api/my/favourites','GET',undefined,token);
 export const setFavourite = (token:string,id:string,save:boolean) => pilotRequest('/api/my/favourites/'+encodeURIComponent(id),save?'PUT':'DELETE',undefined,token);
 export const getOwnerListings = (token:string) => pilotRequest<OwnerListing[]>('/api/my/businesses','GET',undefined,token);
