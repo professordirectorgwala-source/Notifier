@@ -4,7 +4,11 @@ Notifier is a location-based Expo React Native app for staying connected with fr
 
 Tagline: Keeping you updated and in touch with the world around you.
 
-## Pilot preview (December 2026)
+## Backend pilot (December 2026)
+
+Run `npm run server` on Node 24 for the local SQLite API. Set `EXPO_PUBLIC_API_URL` to enable approved restaurant discovery, owner submissions, sign-in and durable favourites. See [backend setup and release gates](docs/BACKEND_SETUP.md) and [merchant recruitment plan](docs/MERCHANT_PILOT.md). No hosted production deployment is connected yet.
+
+## Demo mode (without an API URL)
 
 The welcome dashboard, saved-place/event filters, category interests, timed sharing previews and profile preferences work locally during the app session. All business/event data and member positions are sample data; ratings, opening status, menus and dates are not verified. Distances are straight-line kilometres from the PMB city centre, not the user. The web map is a coordinate plot; native uses the installed maps provider. No SOS, calling, live sharing, push reminders, or account sign-in is implemented. No location permission is requested on app launch.
 
