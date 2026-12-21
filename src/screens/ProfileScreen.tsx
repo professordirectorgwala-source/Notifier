@@ -1,3 +1,5 @@
+import { PilotAccount } from '../components/PilotAccount';
+import { pilotEnabled } from '../services/pilot';
 import { usePreferences } from '../state/PreferencesProvider';
 import { validTime } from '../state/preferences';
 import { StyleSheet, Switch, Text, TextInput, View } from 'react-native';
@@ -13,8 +15,8 @@ export function ProfileScreen() {
   const {approxDefault,setApproxDefault,quietHours,setQuietHours,quietStart,setQuietStart,quietEnd,setQuietEnd,reset} = usePreferences();
 
   return (
-    <Screen title="Profile" subtitle="Session-only preferences. No account is connected.">
-      <Card style={styles.profileCard}>
+    <Screen title="Profile" subtitle={pilotEnabled?"Pilot account and restaurant onboarding.":"Session-only preferences. No account is connected."}>
+      {pilotEnabled?<PilotAccount/>:<Card style={styles.profileCard}>
         <View style={styles.avatar}>
           <Text style={styles.avatarText}>N</Text>
         </View>
@@ -23,7 +25,7 @@ export function ProfileScreen() {
           <Text style={styles.meta}>Demo account</Text>
           <Text style={styles.meta}>Pietermaritzburg pilot</Text>
         </View>
-      </Card>
+      </Card>}
 
       <Card style={styles.settingsCard}>
         <Text style={typography.section}>Privacy controls</Text>
