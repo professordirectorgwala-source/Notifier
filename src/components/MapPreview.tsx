@@ -90,7 +90,7 @@ export function MapPreview({
         })}
       </MapView>
       <View style={styles.mapBadge}>
-        <Text style={styles.mapBadgeText}>{markers.length} sample pins</Text>
+        <Text style={styles.mapBadgeText}>{markers.length} pins</Text>
       </View>
     </View>
   );
