@@ -4,6 +4,12 @@ Notifier is a location-based Expo React Native app for staying connected with fr
 
 Tagline: Keeping you updated and in touch with the world around you.
 
+## Pilot preview (December 2026)
+
+The welcome dashboard, saved-place/event filters, category interests, timed sharing previews and profile preferences work locally during the app session. All business/event data and member positions are sample data; ratings, opening status, menus and dates are not verified. Distances are straight-line kilometres from the PMB city centre, not the user. The web map is a coordinate plot; native uses the installed maps provider. No SOS, calling, live sharing, push reminders, or account sign-in is implemented. No location permission is requested on app launch.
+
+See [Pilot launch roadmap](docs/PILOT_ROADMAP.md) for production gates and the business model.
+
 ## Quick Start
 
 ```bash
@@ -21,6 +27,7 @@ Then open the app with Expo Go, an Android emulator, or an iOS simulator.
 - `npm run web` starts Expo for web.
 - `npm run typecheck` runs TypeScript checks after dependencies are installed.
 - `npm run self-test` explains where the lightweight self-checks run.
+- `npm test` runs the dependency-free unit tests (Node 24 recommended).
 
 ## App Structure
 
