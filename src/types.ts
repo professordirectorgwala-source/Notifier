@@ -11,8 +11,9 @@ export type Restaurant = {
   id: string;
   name: string;
   distance: number;
-  open: boolean;
-  rating: number;
+  open: boolean | null;
+  rating: number | null;
+  hours?: string;
   cuisines: string[];
   price: string;
   address: string;
