@@ -1,3 +1,4 @@
+import {challenges,deliver} from './verification.mjs';
 import { createServer } from 'node:http';
 import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
@@ -46,7 +47,8 @@ export function moderate(db,id,status) {
   if(!['approved','rejected'].includes(status))throw Error('Use approved or rejected.');
   if(db.prepare("UPDATE restaurants SET status=?,updated=? WHERE id=? AND status='pending'").run(status,now(),id).changes!==1)throw Error('Pending listing not found.');
 }
-export function createPilotServer({db, origins=[]}) {
+export function createPilotServer({db, origins=[],mailer=deliver}) {
+  const verification=challenges(db,mailer);
   const attempts=new Map();
   function throttle(req) {
     const key=req.socket.remoteAddress??'unknown', t=now();
@@ -81,13 +83,15 @@ export function createPilotServer({db, origins=[]}) {
       const path=new URL(req.url,'http://localhost').pathname, method=req.method;
       if(path==='/health'&&method==='GET')return send(200,{ok:true});
       if(path==='/api/businesses'&&method==='GET')return send(200,db.prepare("SELECT * FROM restaurants WHERE status='approved' ORDER BY name").all().map(publicListing));
-      if(['/api/signup','/api/login'].includes(path)&&method==='POST'){
+      if(['/api/signup','/api/login','/api/code'].includes(path)&&method==='POST'){
         throttle(req);const b=await body(req), email=text(b.email,254).toLowerCase();
         if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw error(400,'Enter a valid email.');
+        if(path==='/api/code'){await verification.request(email);return send(200,{ok:true});}
         const password=typeof b.password==='string'?b.password:'';
         if(password.length<12||password.length>128)throw error(400,'Password must contain 12–128 characters.');
         if(path==='/api/signup'){
           if(db.prepare('SELECT id FROM users WHERE email=?').get(email))throw error(409,'Could not create account. Try signing in.');
+          verification.check(email,b.code);
           const id=randomUUID(),salt=randomBytes(16).toString('hex');
           db.prepare('INSERT INTO users VALUES(?,?,?,?)').run(id,email,salt,passwordHash(password,salt));
           return send(201,issue({id,email}));
