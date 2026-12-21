@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { pilotEnabled, pilotRequest } from './pilot';
 
 import type { Circle, EventItem, Restaurant } from '../types';
 
@@ -15,8 +16,9 @@ export const restaurantSchema = z.object({
   id: z.string(),
   name: z.string(),
   distance: z.number().nonnegative(),
-  open: z.boolean(),
-  rating: z.number().min(0).max(5),
+  open: z.boolean().nullable(),
+  rating: z.number().min(0).max(5).nullable(),
+  hours: z.string().optional(),
   cuisines: z.array(z.string()).min(1),
   price: z.string(),
   address: z.string(),
@@ -40,8 +42,8 @@ export const eventSchema = z.object({
 
 export const circles: Circle[] = [
   { id: 'family-pmb', name: 'Family PMB', members: 7, shareMode: 'approx' },
-  { id: 'audit-team', name: 'Audit Team', members: 12, shareMode: 'hidden' },
-  { id: 'vuka-darkie-ops', name: 'Vuka Darkie Ops', members: 5, shareMode: 'exact' },
+  { id: 'audit-team', name: 'Work friends', members: 12, shareMode: 'hidden' },
+  { id: 'vuka-darkie-ops', name: 'Weekend friends', members: 5, shareMode: 'exact' },
 ];
 
 export const restaurants: Restaurant[] = [
@@ -213,6 +215,9 @@ export type ApiResponse<TPath extends ApiPath> = ReturnType<(typeof endpoints)[T
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export async function apiGet<TPath extends ApiPath>(path: TPath): Promise<ApiResponse<TPath>> {
+  if (pilotEnabled && path === "/api/businesses") {
+    return z.array(restaurantSchema).parse(await pilotRequest<unknown>(path)) as ApiResponse<TPath>;
+  }
   await wait(200);
 
   const endpoint = endpoints[path];

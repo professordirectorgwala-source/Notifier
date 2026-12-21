@@ -1,4 +1,7 @@
-import { useState } from 'react';
+import { PilotAccount } from '../components/PilotAccount';
+import { pilotEnabled } from '../services/pilot';
+import { usePreferences } from '../state/PreferencesProvider';
+import { validTime } from '../state/preferences';
 import { StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { Button } from '../components/Button';
@@ -9,30 +12,27 @@ import { showToast } from '../components/Toast';
 import { colors, radius, spacing, typography } from '../theme/tokens';
 
 export function ProfileScreen() {
-  const [approxDefault, setApproxDefault] = useState(true);
-  const [quietHours, setQuietHours] = useState(true);
-  const [quietStart, setQuietStart] = useState('22:00');
-  const [quietEnd, setQuietEnd] = useState('06:30');
+  const {approxDefault,setApproxDefault,quietHours,setQuietHours,quietStart,setQuietStart,quietEnd,setQuietEnd,reset} = usePreferences();
 
   return (
-    <Screen title="Profile" subtitle="Privacy and notification controls.">
-      <Card style={styles.profileCard}>
+    <Screen title="Profile" subtitle={pilotEnabled?"Pilot account and restaurant onboarding.":"Session-only preferences. No account is connected."}>
+      {pilotEnabled?<PilotAccount/>:<Card style={styles.profileCard}>
         <View style={styles.avatar}>
-          <Text style={styles.avatarText}>MG</Text>
+          <Text style={styles.avatarText}>N</Text>
         </View>
         <View style={styles.profileText}>
-          <Text style={styles.name}>Mqondisi Director Gwala</Text>
-          <Text style={styles.meta}>director@example.com</Text>
-          <Text style={styles.meta}>+27 65 942 0841</Text>
+          <Text style={styles.name}>Notifier guest</Text>
+          <Text style={styles.meta}>Demo account</Text>
+          <Text style={styles.meta}>Pietermaritzburg pilot</Text>
         </View>
-      </Card>
+      </Card>}
 
       <Card style={styles.settingsCard}>
         <Text style={typography.section}>Privacy controls</Text>
         <View style={styles.settingRow}>
           <View style={styles.settingCopy}>
             <Text style={styles.settingTitle}>Default to approximate location</Text>
-            <Text style={styles.settingHelp}>Circles see your area unless you choose exact sharing.</Text>
+            <Text style={styles.settingHelp}>Sets the default precision for sharing previews.</Text>
           </View>
           <Switch
             value={approxDefault}
@@ -48,12 +48,12 @@ export function ProfileScreen() {
       </Card>
 
       <Card style={styles.settingsCard}>
-        <Text style={typography.section}>Notification controls</Text>
+        <Text style={typography.section}>Notification preferences (preview)</Text>
         <View style={styles.settingRow}>
           <View style={styles.settingCopy}>
             <Text style={styles.settingTitle}>Quiet hours</Text>
             <Text style={styles.settingHelp}>
-              {quietHours ? `${quietStart} to ${quietEnd}` : 'Notifications are always allowed'}
+              {quietHours ? `${quietStart} to ${quietEnd}` : 'Quiet hours disabled'}
             </Text>
           </View>
           <Switch
@@ -68,6 +68,7 @@ export function ProfileScreen() {
           <View style={styles.timeField}>
             <Text style={styles.inputLabel}>Start</Text>
             <TextInput
+              accessibilityLabel="Quiet hours start"
               value={quietStart}
               onChangeText={setQuietStart}
               editable={quietHours}
@@ -77,6 +78,7 @@ export function ProfileScreen() {
           <View style={styles.timeField}>
             <Text style={styles.inputLabel}>End</Text>
             <TextInput
+              accessibilityLabel="Quiet hours end"
               value={quietEnd}
               onChangeText={setQuietEnd}
               editable={quietHours}
@@ -86,12 +88,13 @@ export function ProfileScreen() {
         </View>
       </Card>
 
+      {(!validTime(quietStart) || !validTime(quietEnd)) && <Text style={{color:colors.danger}}>Enter times in HH:MM format (24-hour clock).</Text>}
       <View style={styles.buttonRow}>
-        <Button style={styles.button} onPress={() => showToast('Profile settings saved.')}>
-          Save
+        <Button style={styles.button} disabled={!validTime(quietStart) || !validTime(quietEnd)} onPress={() => showToast('Preferences updated for this session only.')}>
+          Confirm
         </Button>
-        <Button style={styles.button} variant="secondary" onPress={() => showToast('Signed out locally.')}>
-          Sign out
+        <Button style={styles.button} variant="secondary" onPress={reset}>
+          Reset demo
         </Button>
       </View>
     </Screen>

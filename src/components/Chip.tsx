@@ -15,6 +15,7 @@ export function Chip({ label, children, active = false, liveDot = false, onPress
   return (
     <Pressable
       accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityState={onPress ? { selected: active } : undefined}
       onPress={onPress}
       style={({ pressed }) => [
         styles.chip,

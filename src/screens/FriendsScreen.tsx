@@ -7,6 +7,8 @@ import { Chip } from '../components/Chip';
 import { MapPreview } from '../components/MapPreview';
 import { Screen } from '../components/Screen';
 import { showToast } from '../components/Toast';
+import { usePreferences } from '../state/PreferencesProvider';
+import { sessionRemaining } from '../state/preferences';
 import { formatRemaining } from '../lib/format';
 import { PMB_COORDS } from '../lib/location';
 import { useQuery } from '../lib/query';
@@ -19,7 +21,6 @@ const durations = [
   { label: '30 min', seconds: 30 * 60 },
   { label: '60 min', seconds: 60 * 60 },
   { label: '120 min', seconds: 120 * 60 },
-  { label: 'Until arrival', seconds: null },
 ];
 
 const visibilityModes: Array<{ label: string; value: ShareMode }> = [
@@ -31,6 +32,7 @@ const visibilityModes: Array<{ label: string; value: ShareMode }> = [
 export function FriendsScreen() {
   const fetchCircles = useCallback(() => apiGet('/api/circles'), []);
   const { data: circles = [], isLoading, error } = useQuery<Circle[]>('circles', fetchCircles);
+  const {approxDefault} = usePreferences();
   const [activeCircleId, setActiveCircleId] = useState<string | null>(null);
   const [visibilityMode, setVisibilityMode] = useState<ShareMode>('approx');
   const [shareSheetOpen, setShareSheetOpen] = useState(false);
@@ -66,12 +68,12 @@ export function FriendsScreen() {
 
     if (shareSession.expiresAt <= now) {
       setShareSession(null);
-      showToast('Live sharing ended.');
+      showToast('Sharing preview ended.');
     }
   }, [now, shareSession]);
 
   const friendMarkers = useMemo<MapMarkerItem[]>(() => {
-    if (!activeCircle) {
+    if (!activeCircle || visibilityMode === 'hidden') {
       return [];
     }
 
@@ -79,7 +81,7 @@ export function FriendsScreen() {
     return Array.from({ length: count }).map((_, index) => ({
       id: `${activeCircle.id}-friend-${index}`,
       title: `${activeCircle.name} friend ${index + 1}`,
-      subtitle: visibilityMode === 'hidden' ? 'Ghost mode' : visibilityMode,
+      subtitle: 'Simulated member',
       kind: 'friend',
       lat: PMB_COORDS.lat + 0.006 * Math.sin(index + 1),
       lng: PMB_COORDS.lng + 0.008 * Math.cos(index + 2),
@@ -92,11 +94,11 @@ export function FriendsScreen() {
     }
 
     if (shareSession.untilArrival || !shareSession.expiresAt) {
-      return 'Live • until arrival';
+      return 'Preview • until arrival';
     }
 
-    const remaining = Math.max(0, Math.ceil((shareSession.expiresAt - now) / 1000));
-    return `Live • ${formatRemaining(remaining)}`;
+    const remaining = sessionRemaining(shareSession.expiresAt, now);
+    return `Preview • ${formatRemaining(remaining)}`;
   }, [now, shareSession]);
 
   const startSharing = () => {
@@ -109,18 +111,18 @@ export function FriendsScreen() {
       circleId: activeCircle.id,
       mode: sheetMode,
       startedAt,
-      expiresAt: selectedDuration.seconds === null ? null : startedAt + selectedDuration.seconds * 1000,
-      untilArrival: selectedDuration.seconds === null,
+      expiresAt: startedAt + selectedDuration.seconds * 1000,
+      untilArrival: false,
     });
     setVisibilityMode(sheetMode);
     setNow(startedAt);
     setShareSheetOpen(false);
-    showToast(`Live sharing started for ${activeCircle.name}.`);
+    showToast(`Preview started for ${activeCircle.name}. No location is transmitted.`);
   };
 
   const stopSharing = () => {
     setShareSession(null);
-    showToast('Live sharing stopped.');
+    showToast('Sharing preview stopped.');
   };
 
   if (error) {
@@ -134,7 +136,7 @@ export function FriendsScreen() {
   }
 
   return (
-    <Screen title="Friends" subtitle="Share live location with the circles you choose.">
+    <Screen title="Friends" subtitle="Simulated circles. No member locations or messages are transmitted.">
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
         {circles.map((circle) => (
           <Chip
@@ -157,7 +159,7 @@ export function FriendsScreen() {
             <Text style={typography.section}>{activeCircle?.name ?? (isLoading ? 'Loading...' : 'No circles')}</Text>
             <Text style={styles.meta}>{activeCircle ? `${activeCircle.members} members` : 'Create a circle to begin'}</Text>
           </View>
-          {liveLabel ? (
+          {liveLabel && shareSession?.circleId === activeCircle?.id ? (
             <View style={styles.liveBadge}>
               <View style={styles.liveDot} />
               <Text style={styles.liveText}>{liveLabel}</Text>
@@ -171,7 +173,7 @@ export function FriendsScreen() {
             <Chip
               key={mode.value}
               active={visibilityMode === mode.value}
-              onPress={() => setVisibilityMode(mode.value)}
+              onPress={() => {setVisibilityMode(mode.value); if (mode.value === "hidden") setShareSession(null);}}
               label={mode.label}
             />
           ))}
@@ -181,14 +183,8 @@ export function FriendsScreen() {
       <MapPreview markers={friendMarkers} showRadius radiusMeters={1800} />
 
       <View style={styles.actionRow}>
-        <Button style={styles.actionButton} onPress={shareSession ? stopSharing : () => setShareSheetOpen(true)}>
-          {shareSession ? 'Stop sharing' : 'Share live'}
-        </Button>
-        <Button style={styles.actionButton} variant="secondary" onPress={() => showToast('Drop place saved for your circle.')}>
-          Drop place
-        </Button>
-        <Button style={styles.actionButton} variant="danger" onPress={() => showToast('SOS preview sent to trusted contacts.')}>
-          SOS
+        <Button disabled={!activeCircle} style={styles.actionButton} onPress={shareSession ? stopSharing : () => {setSheetMode(approxDefault ? "approx" : "exact"); setShareSheetOpen(true);}}>
+          {shareSession ? "Stop preview" : "Preview sharing"}
         </Button>
       </View>
 
@@ -229,8 +225,8 @@ function ShareSheet({
       <Pressable style={styles.backdrop} onPress={onClose} />
       <View style={styles.sheet}>
         <View style={styles.handle} />
-        <Text style={styles.sheetTitle}>Start live sharing</Text>
-        <Text style={styles.sheetCopy}>Choose who sees you and for how long.</Text>
+        <Text style={styles.sheetTitle}>Preview timed sharing</Text>
+        <Text style={styles.sheetCopy}>Choose a sample circle, precision and duration. Nothing is sent.</Text>
 
         <Text style={styles.sectionLabel}>Duration</Text>
         <View style={styles.wrapRow}>
@@ -250,7 +246,7 @@ function ShareSheet({
           <Chip active={sheetMode === 'approx'} label="Approx" onPress={() => onModeChange('approx')} />
         </View>
 
-        <Button onPress={onStart}>Start sharing</Button>
+        <Button onPress={onStart}>Start preview</Button>
       </View>
     </Modal>
   );
